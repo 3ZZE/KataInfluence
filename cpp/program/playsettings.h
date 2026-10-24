@@ -4,15 +4,8 @@
 #include "../core/config_parser.h"
 
 struct PlaySettings {
-  //Play a bunch of mostly policy-distributed moves at the start to initialize a game.
-  bool initGamesWithPolicy;
-  double policyInitAvgMoveNum;           // Avg number of moves
-  double startPosesPolicyInitAvgMoveNum; //Avg number of moves when using a starting position from sgf
   //Occasionally try some alternative moves and search the responses to them.
   double sidePositionProb;
-
-  //Temperature to use for placing handicap stones and for initializing the board position
-  double policyInitAreaTemperature;
 
 
 

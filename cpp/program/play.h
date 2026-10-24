@@ -11,6 +11,7 @@
 #include "../dataio/sgf.h"
 #include "../game/board.h"
 #include "../game/boardhistory.h"
+#include "../game/randomopening.h"
 #include "../search/search.h"
 #include "../search/searchparams.h"
 #include "../program/playsettings.h"
@@ -29,7 +30,6 @@ struct InitialPosition {
 struct OtherGameProperties {
   bool isSgfPos = false;
   bool isHintPos = false;
-  bool allowPolicyInit = true;
 
   int hintTurn = -1;
   Hash128 hintPosHash;
@@ -104,9 +104,7 @@ class GameInitializer {
   int maxTurns;
   bool forbidPassUnlessNoOtherMove;
   double forbidPassUnlessNoOtherMoveProb;
-  double randomStartProb;
-  double randomWallsProb;
-  double randomWallsMaxDensity;
+  RandomOpening::Params randomOpeningParams;
 
   std::vector<int> allowedBSizes;
   std::vector<double> allowedBSizeRelProbs;

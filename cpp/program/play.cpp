@@ -51,9 +51,13 @@ void GameInitializer::initShared(ConfigParser& cfg, Logger& logger) {
     cfg.contains("forbidPassUnlessNoOtherMoveProb") ? cfg.getDouble("forbidPassUnlessNoOtherMoveProb", 0.0, 1.0)
     : (forbidPassUnlessNoOtherMove ? 1.0 : 0.0);
   //Starting position variety, see RandomOpening::initStartPosition
-  randomStartProb = cfg.contains("randomStartProb") ? cfg.getDouble("randomStartProb", 0.0, 1.0) : 0.0;
-  randomWallsProb = cfg.contains("randomWallsProb") ? cfg.getDouble("randomWallsProb", 0.0, 1.0) : 0.0;
-  randomWallsMaxDensity = cfg.contains("randomWallsMaxDensity") ? cfg.getDouble("randomWallsMaxDensity", 0.0, 0.5) : 0.15;
+  RandomOpening::Params& rp = randomOpeningParams;
+  rp.randomStartProb = cfg.contains("randomStartProb") ? cfg.getDouble("randomStartProb", 0.0, 1.0) : 0.0;
+  rp.defaultStartStrengthProb = cfg.contains("defaultStartStrengthProb") ? cfg.getDouble("defaultStartStrengthProb", 0.0, 1.0) : 0.95;
+  rp.randomWallsProb = cfg.contains("randomWallsProb") ? cfg.getDouble("randomWallsProb", 0.0, 1.0) : 0.0;
+  rp.maxWallDensity = cfg.contains("randomWallsMaxDensity") ? cfg.getDouble("randomWallsMaxDensity", 0.0, 0.5) : 0.15;
+  rp.randomBigCellsProb = cfg.contains("randomBigCellsProb") ? cfg.getDouble("randomBigCellsProb", 0.0, 1.0) : 0.0;
+  rp.maxBigCellDensity = cfg.contains("randomBigCellsMaxDensity") ? cfg.getDouble("randomBigCellsMaxDensity", 0.0, 1.0) : 0.15;
 
 
   allowedBSizes = cfg.getInts("bSizes", 2, Board::MAX_LEN);
@@ -322,7 +326,6 @@ void GameInitializer::createGameSharedUnsynchronized(
 
     otherGameProps.isSgfPos = false;
     otherGameProps.isHintPos = false;
-    otherGameProps.allowPolicyInit = false; //On fork positions, don't play extra moves at start
     otherGameProps.hintLoc = Board::NULL_LOC;
     otherGameProps.hintTurn = -1;
     return;
@@ -376,7 +379,6 @@ void GameInitializer::createGameSharedUnsynchronized(
 
     otherGameProps.isSgfPos = hintLoc == Board::NULL_LOC;
     otherGameProps.isHintPos = hintLoc != Board::NULL_LOC;
-    otherGameProps.allowPolicyInit = hintLoc == Board::NULL_LOC; //On sgf positions, do allow extra moves at start
     otherGameProps.hintLoc = hintLoc;
     otherGameProps.hintTurn = (int)hist.moveHistory.size();
     otherGameProps.hintPosHash = board.pos_hash;
@@ -384,13 +386,12 @@ void GameInitializer::createGameSharedUnsynchronized(
   else {
     int xSize = allowedBSizes[xSizeIdx];
     int ySize = allowedBSizes[ySizeIdx];
-    board = RandomOpening::initStartPosition(xSize, ySize, rand, randomStartProb, randomWallsProb, randomWallsMaxDensity);
+    board = RandomOpening::initStartPosition(xSize, ySize, rand, randomOpeningParams);
     pla = board.nextPla;
     hist.clear(board,pla,rules);
 
     otherGameProps.isSgfPos = false;
     otherGameProps.isHintPos = false;
-    otherGameProps.allowPolicyInit = true; //Handicap and regular games do allow policy init
     otherGameProps.hintLoc = Board::NULL_LOC;
     otherGameProps.hintTurn = -1;
   }
@@ -1232,20 +1233,6 @@ FinishedGameData* Play::runGame(
 
 
   // double balanceOpeningProb = playSettings.forSelfPlay ? 0.99 : 1.0;
-
-
-  if(playSettings.initGamesWithPolicy && otherGameProps.allowPolicyInit) {
-    double avgPolicyInitMoveNum =
-      otherGameProps.isSgfPos ? playSettings.startPosesPolicyInitAvgMoveNum : playSettings.policyInitAvgMoveNum;
-    if(avgPolicyInitMoveNum > 0) {
-      //Perform the initialization using a different noised komi, to get a bit of opening policy mixing across komi
-      {
-        double temperature = playSettings.policyInitAreaTemperature;
-        assert(temperature > 0.0 && temperature < 10.0);
-        PlayUtils::initializeGameUsingPolicy(botB, botW, board, hist, pla, gameRand, avgPolicyInitMoveNum, temperature);
-      }
-    }
-  }
 
 
   //Set in the starting board and history to gameData and both bots

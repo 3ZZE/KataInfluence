@@ -33,16 +33,6 @@ namespace PlayUtils {
     Loc banMove
   );
 
-  Loc getGameInitializationMove(
-    Search* botB, Search* botW, Board& board, const BoardHistory& hist, Player pla, NNResultBuf& buf,
-    Rand& gameRand, double temperature
-  );
-  void initializeGameUsingPolicy(
-    Search* botB, Search* botW, Board& board, BoardHistory& hist, Player& pla,
-    Rand& gameRand, 
-    double avgPolicyInitMoveNum,
-    double temperature
-  );
 
 
   double getSearchFactor(

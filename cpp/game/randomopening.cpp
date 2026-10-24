@@ -4,61 +4,94 @@
 
 using namespace std;
 
-Board RandomOpening::initStartPosition(
-  int xSize,
-  int ySize,
-  Rand& rand,
-  double randomStartProb,
-  double randomWallsProb,
-  double maxWallDensity) {
-  Board defaultBoard = Board::getDefaultStart(xSize, ySize);
+//Is there a path of hex neighbours between the two locations that avoids walls?
+static bool isConnected(const Board& board, Loc from, Loc to) {
+  vector<bool> seen(Board::MAX_ARR_SIZE, false);
+  vector<Loc> stack;
+  stack.push_back(from);
+  seen[from] = true;
+  const short* adj_offsets = board.adj_offsets;
+  while(!stack.empty()) {
+    Loc loc = stack.back();
+    stack.pop_back();
+    if(loc == to)
+      return true;
+    FOREACH_HEX_ADJ(loc, adj, {
+      if(board.isOnBoard(adj) && !seen[adj]) {
+        seen[adj] = true;
+        stack.push_back(adj);
+      }
+    });
+  }
+  return false;
+}
+
+Board RandomOpening::initStartPosition(int xSize, int ySize, Rand& rand, const Params& params) {
   Board board(xSize, ySize);
 
-  if(randomWallsProb > 0 && rand.nextBool(randomWallsProb)) {
-    double density = rand.nextDouble() * maxWallDensity;
-    for(int y = 0; y < ySize; y++)
-      for(int x = 0; x < xSize; x++)
-        if(rand.nextBool(density))
-          board.setWall(Location::getLoc(x, y, xSize), true);
-  }
-
   vector<Loc> cells;
-  for(int y = 0; y < ySize; y++) {
-    for(int x = 0; x < xSize; x++) {
-      Loc loc = Location::getLoc(x, y, xSize);
-      if(board.isOnBoard(loc))
-        cells.push_back(loc);
+  for(int y = 0; y < ySize; y++)
+    for(int x = 0; x < xSize; x++)
+      cells.push_back(Location::getLoc(x, y, xSize));
+
+  //Starting locations
+  Loc wLoc;
+  Loc bLoc;
+  if(params.randomStartProb > 0 && rand.nextBool(params.randomStartProb)) {
+    uint32_t wIdx = rand.nextUInt((uint32_t)cells.size());
+    uint32_t bIdx = rand.nextUInt((uint32_t)cells.size() - 1);
+    if(bIdx >= wIdx)
+      bIdx++;
+    wLoc = cells[wIdx];
+    bLoc = cells[bIdx];
+  }
+  else {
+    Board defaultBoard = Board::getDefaultStart(xSize, ySize);
+    wLoc = Board::NULL_LOC;
+    bLoc = Board::NULL_LOC;
+    for(Loc loc: cells) {
+      if(defaultBoard.colors[loc] == C_WHITE)
+        wLoc = loc;
+      else if(defaultBoard.colors[loc] == C_BLACK)
+        bLoc = loc;
     }
   }
 
-  if(randomStartProb > 0 && rand.nextBool(randomStartProb) && cells.size() >= 2) {
-    //Random starting cells, at hex distance at least 2 when possible so that they don't start in contact
-    Loc wLoc = cells[rand.nextUInt((uint32_t)cells.size())];
-    Loc bLoc = Board::NULL_LOC;
-    for(int tries = 0; tries < 100; tries++) {
-      Loc candidate = cells[rand.nextUInt((uint32_t)cells.size())];
-      if(candidate == wLoc)
-        continue;
-      bLoc = candidate;
-      if(Location::distance(wLoc, candidate, xSize) >= 2)
-        break;
-    }
-    if(bLoc == Board::NULL_LOC)
-      return initStartPosition(xSize, ySize, rand, 0.0, 0.0, 0.0);
-    int wStrength = 2 + (int)rand.nextUInt(Board::SMALL_CAP - 1);
-    int bStrength = 2 + (int)rand.nextUInt(Board::SMALL_CAP - 1);
-    board.setCell(wLoc, C_WHITE, wStrength);
-    board.setCell(bLoc, C_BLACK, bStrength);
-  } else {
-    for(int y = 0; y < ySize; y++) {
-      for(int x = 0; x < xSize; x++) {
-        Loc loc = Location::getLoc(x, y, xSize);
-        if(defaultBoard.colors[loc] == C_BLACK || defaultBoard.colors[loc] == C_WHITE) {
-          board.setWall(loc, false);
-          board.setCell(loc, defaultBoard.colors[loc], defaultBoard.strength[loc]);
-        }
+  //Walls, then remove random walls until the starting cells are connected
+  if(params.randomWallsProb > 0 && rand.nextBool(params.randomWallsProb)) {
+    double density = rand.nextDouble() * params.maxWallDensity;
+    vector<Loc> walls;
+    for(Loc loc: cells) {
+      if(loc != wLoc && loc != bLoc && rand.nextBool(density)) {
+        board.setWall(loc, true);
+        walls.push_back(loc);
       }
     }
+    while(!isConnected(board, wLoc, bLoc)) {
+      uint32_t i = rand.nextUInt((uint32_t)walls.size());
+      board.setWall(walls[i], false);
+      walls[i] = walls.back();
+      walls.pop_back();
+    }
   }
+
+  //Big cells
+  if(params.randomBigCellsProb > 0 && rand.nextBool(params.randomBigCellsProb)) {
+    double density = rand.nextDouble() * params.maxBigCellDensity;
+    for(Loc loc: cells) {
+      if(board.isOnBoard(loc) && rand.nextBool(density))
+        board.setBig(loc, true);
+    }
+  }
+
+  //Starting strengths
+  int wStrength = 5;
+  int bStrength = 7;
+  if(!rand.nextBool(params.defaultStartStrengthProb)) {
+    wStrength = 2 + (int)rand.nextUInt(board.getCap(wLoc) - 1);
+    bStrength = 2 + (int)rand.nextUInt(board.getCap(bLoc) - 1);
+  }
+  board.setCell(wLoc, C_WHITE, wStrength);
+  board.setCell(bLoc, C_BLACK, bStrength);
   return board;
 }

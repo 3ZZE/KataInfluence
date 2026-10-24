@@ -23,6 +23,17 @@ static Loc L(const Board& b, int x, int y) {
   return Location::getLoc(x, y, b.x_size);
 }
 
+static RandomOpening::Params randomOpeningTestParams() {
+  RandomOpening::Params params;
+  params.randomStartProb = 0.5;
+  params.defaultStartStrengthProb = 0.5;
+  params.randomWallsProb = 0.5;
+  params.maxWallDensity = 0.3;
+  params.randomBigCellsProb = 0.3;
+  params.maxBigCellDensity = 0.3;
+  return params;
+}
+
 static vector<Loc> legalMoves(const Board& board, const BoardHistory& hist) {
   vector<Loc> moves;
   if(hist.isLegal(board, Board::PASS_LOC, board.nextPla))
@@ -264,13 +275,74 @@ static void testParseRoundTrip(const Board& board) {
 }
 
 //Play random games, check consistency, hashing, parse round trip, and that every symmetry commutes with moves.
+//Starting positions: default with all probabilities 0, otherwise two starting cells connected through non-wall cells
+static void testRandomOpening(Rand& rand) {
+  RandomOpening::Params off;
+  off.defaultStartStrengthProb = 1.0;
+  for(int size = 4; size <= 11; size++) {
+    Board board = RandomOpening::initStartPosition(size, size, rand, off);
+    testAssert(board.isEqualForTesting(Board::getDefaultStart(size, size)));
+  }
+
+  RandomOpening::Params params;
+  params.randomStartProb = 0.5;
+  params.defaultStartStrengthProb = 0.5;
+  params.randomWallsProb = 1.0;
+  params.maxWallDensity = 0.5;
+  params.randomBigCellsProb = 0.5;
+  params.maxBigCellDensity = 0.5;
+  int numBig = 0;
+  int numWalls = 0;
+  for(int i = 0; i < 2000; i++) {
+    int xSize = 2 + rand.nextUInt(10);
+    int ySize = (i % 3 == 0) ? 2 + rand.nextUInt(10) : xSize;
+    if(xSize * ySize < 2)
+      continue;
+    Board board = RandomOpening::initStartPosition(xSize, ySize, rand, params);
+    board.checkConsistency();
+    testAssert(board.nextPla == P_WHITE && board.stage == Board::STAGE_ATTACK_SELECT);
+    testAssert(board.getArea(C_WHITE) == 1 && board.getArea(C_BLACK) == 1);
+    Loc wLoc = Board::NULL_LOC;
+    Loc bLoc = Board::NULL_LOC;
+    for(int y = 0; y < ySize; y++) {
+      for(int x = 0; x < xSize; x++) {
+        Loc loc = L(board, x, y);
+        if(board.colors[loc] == C_WHITE) wLoc = loc;
+        if(board.colors[loc] == C_BLACK) bLoc = loc;
+        if(board.colors[loc] == C_WALL) numWalls++;
+        else if(board.isBig(loc)) numBig++;
+      }
+    }
+    for(Loc loc: {wLoc, bLoc})
+      testAssert(board.strength[loc] >= 2 && board.strength[loc] <= board.getCap(loc));
+    //Flood fill from White through non-wall cells
+    vector<bool> seen(Board::MAX_ARR_SIZE, false);
+    vector<Loc> stack = {wLoc};
+    seen[wLoc] = true;
+    const short* adj_offsets = board.adj_offsets;
+    while(!stack.empty()) {
+      Loc loc = stack.back();
+      stack.pop_back();
+      FOREACH_HEX_ADJ(loc, adj, {
+        if(board.isOnBoard(adj) && !seen[adj]) {
+          seen[adj] = true;
+          stack.push_back(adj);
+        }
+      });
+    }
+    testAssert(seen[bLoc]);
+  }
+  testAssert(numBig > 0 && numWalls > 0);
+  cout << "random openings ok" << endl;
+}
+
 static void testRandomGames(Rand& rand, bool print) {
   int numSyms = SymmetryHelpers::NUM_SYMMETRIES;
   int totalMoves = 0;
   for(int game = 0; game < 60; game++) {
     int xSize = 3 + rand.nextUInt(9);
     int ySize = (game % 3 == 0) ? 3 + rand.nextUInt(9) : xSize;
-    Board board = RandomOpening::initStartPosition(xSize, ySize, rand, 0.5, 0.5, 0.3);
+    Board board = RandomOpening::initStartPosition(xSize, ySize, rand, randomOpeningTestParams());
     if(game % 4 == 0) {
       for(int i = 0; i < 3; i++) {
         Loc loc = L(board, rand.nextUInt(xSize), rand.nextUInt(ySize));
@@ -333,7 +405,7 @@ static void testNNInputSymmetry(Rand& rand, FillRowFunc fillRow) {
   for(int game = 0; game < 20; game++) {
     int size = 4 + rand.nextUInt(7);
     int nnLen = size + (game % 2 == 0 ? 0 : 3);
-    Board board = RandomOpening::initStartPosition(size, size, rand, 0.7, 0.5, 0.3);
+    Board board = RandomOpening::initStartPosition(size, size, rand, randomOpeningTestParams());
     Rules rules(50);
     BoardHistory hist(board, board.nextPla, rules);
     for(int moveIdx = 0; moveIdx < 400 && !hist.isGameFinished; moveIdx++) {
@@ -523,6 +595,7 @@ int MainCmds::runinfluencetests(const vector<string>& args) {
   testWallsAndReinforce();
   testMoveLimit();
   testGraphHashTranspositions();
+  testRandomOpening(rand);
   testRandomGames(rand, print);
   testNNInputSymmetry(rand, &NNInputs::fillRowV102);
   testNNInputSymmetry(rand, &NNInputs::fillRowV103);

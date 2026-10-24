@@ -9,7 +9,7 @@ Rules: see [RULES.md](../RULES.md).
   `±1`, `±(x_size+1)`, `±(x_size+2)` (`Board::adj_offsets[0..5]`).
 - A map is an `x_size × y_size` box. Hexes outside the map are `C_WALL` inside the box.
 - Per cell: `colors[]` (owner or wall), `strength[]`, `cap[]` (8 small, 12 big).
-  Big cells are supported by the game logic, NN inputs and text format, but selfplay only generates small cells for now.
+  Big cells are supported by the game logic, NN inputs and text format; selfplay generates them with `randomBigCellsProb`.
 - Turn state lives in `Board`: `nextPla`, `stage`, `selectedSrc`, `reinforceLeft`, `turnNumber`.
   `pos_hash` covers cells, walls, sizes, turn state and the turn number
   (the turn number keeps graph search acyclic, because positions can repeat across turns).
@@ -117,7 +117,12 @@ SGFs store the initial position in a root `IB[...]` property in this format.
 ## Selfplay settings (scripts/selfplay.cfg)
 
 - `maxTurns`: draw limit in player turns.
-- `randomStartProb`, `randomWallsProb`, `randomWallsMaxDensity`: starting position variety.
+- Starting position variety (`RandomOpening::initStartPosition`), each choice independent:
+  - `randomStartProb`: the two starting cells go on random cells instead of the default locations.
+  - `defaultStartStrengthProb` (default 0.95): strengths White 5 / Black 7, otherwise each random in 2..cap of its cell.
+  - `randomWallsProb`, `randomWallsMaxDensity`: walls on other cells with a random density; random walls are then
+    removed until the starting cells are connected.
+  - `randomBigCellsProb`, `randomBigCellsMaxDensity`: big cells (starting cells included) with a random density.
 - `reinforceCheapSearchProb`: cheap-search probability during the reinforce stage
   (one move per reinforcement point, so these moves dominate game length).
-- `chosenMoveTemperatureHalflife` counts player turns. `policyInitAvgMoveNum` and `maxMovesPerGame` count moves.
+- `chosenMoveTemperatureHalflife` counts player turns. `maxMovesPerGame` counts moves.

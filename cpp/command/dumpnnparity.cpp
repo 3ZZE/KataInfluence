@@ -99,11 +99,18 @@ int MainCmds::dumpnnparity(const vector<string>& args) {
   vector<Board> boards;
   vector<BoardHistory> hists;
   Rand rand(seed);
+  RandomOpening::Params params;
+  params.randomStartProb = 0.5;
+  params.defaultStartStrengthProb = 0.5;
+  params.randomWallsProb = 0.5;
+  params.maxWallDensity = 0.3;
+  params.randomBigCellsProb = 0.5;
+  params.maxBigCellDensity = 0.3;
   while((int)boards.size() < numPositions) {
     int size = rand.nextBool(0.25) ? 5 + (int)rand.nextUInt(nnLen - 4) : nnLen;
     if(exactNNLen)
       size = nnLen;
-    Board board = RandomOpening::initStartPosition(size, size, rand, 0.5, 0.5, 0.3);
+    Board board = RandomOpening::initStartPosition(size, size, rand, params);
     Rules rules(rand.nextBool(0.5) ? 0 : 20 + (int)rand.nextUInt(200));
     rules.forbidPassUnlessNoOtherMove = rand.nextBool(0.3);
     BoardHistory hist(board, board.nextPla, rules);
