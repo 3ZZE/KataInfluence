@@ -20,4 +20,8 @@ cp ./run_influence.sh   "$RUN_DIR/run_influence.sh"
 cp ./selfplay.cfg  "$RUN_DIR/selfplay.cfg"
 chmod +x "$RUN_DIR/run_influence.sh"
 
-echo "Created $RUN_DIR. Run: cd $RUN_DIR && bash run_influence.sh"
+cp ./runctl.py ./run.toml "$RUN_DIR/"
+mkdir -p "$RUN_DIR/rating"
+cp ./rating/rate.py "$RUN_DIR/rating/"
+
+echo "Created $RUN_DIR. Run: cd $RUN_DIR && tmux new -s influence 'python runctl.py start'"

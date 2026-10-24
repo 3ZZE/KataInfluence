@@ -1,0 +1,37 @@
+# runctl.py settings. Re-read before every stage: edits apply from the next stage.
+# Check edits with `python runctl.py config`. A broken file keeps the previous settings (with a warning).
+
+# Paths are relative to the run dir
+venv = "../.venv"             # activated for the train scripts and rate.py; "" = the python running runctl
+katago = "engine/katago"
+selfplay_config = "selfplay.cfg"
+selfplay_args = []            # extra katago selfplay arguments
+
+[model]
+training_name = "b10c256nbt"
+model_kind = "b10c256nbt-fson-mish-rvglr-bnh"
+batch_size = 256              # 128 left b10c256nbt training CPU-bound (1 core 100%, GPU 57%); 256 is ~35% faster
+lr_scale = 1.0
+train_args = []               # extra train.py arguments, e.g. ["-value-loss-scale", "0.4"]
+
+[generation]
+# KataGomo guideline: ~100 trained samples per selfplay game, check vloss_val - vloss_train < 0.05
+games = 6000                  # >> numGameThreads, so the end-of-generation tail with few running games stays short
+samples_per_epoch = 1500000   # 6000 games write ~1.1M rows, each trained on ~1.4 times
+keep_target_rows = 1650000    # ~10% above samples_per_epoch, so train.py (whole files) never repeats a file within a gen
+min_rows = 150000
+shuffle_threads = 16
+shuffle_tmp_dir = "train/ktmp"  # scratch space, ideally on a fast disk
+shuffle_args = []
+export_prefix = "influence"
+max_generations = 0           # stop after this many generations (counted from each start), 0 = no limit
+
+[rating]
+# After each export, play rating batches with rate.py (the first one puts the new net against its predecessor)
+batches = 4                   # 0 = no rating
+games = 32                    # per batch, even
+visits = 16                   # selects the rate.py pool (v16)
+threads = 64
+state = "rating/rating_state.json"
+rate_py = ""                  # "" = rating/rate.py in the run dir, else scripts/rating/rate.py next to runctl.py
+args = []                     # extra `rate.py run` arguments, e.g. ["--window", "300"]
