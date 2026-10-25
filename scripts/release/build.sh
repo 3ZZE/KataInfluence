@@ -3,7 +3,7 @@
 # /src = repo (read-only), /work = build scratch, /out = where the archives go.
 set -euo pipefail
 JOBS=${JOBS:-$(nproc)}
-MODEL=${MODEL:?}
+MODEL=${MODEL:?}  # file name for the README, the file itself is /model.bin.gz
 mkdir -p /work /out
 
 # ---------------- Windows dependencies: zlib and an OpenCL.dll import library ----------------
@@ -70,7 +70,7 @@ package() { # os
     cp $CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/influence-gui.exe $p/
     x86_64-w64-mingw32-strip $p/*.exe
   fi
-  cp /src/models/run1/$MODEL $p/model.bin.gz
+  cp /model.bin.gz $p/model.bin.gz
   cp /src/gui/gtp.cfg $p/gtp.cfg
   cp /src/RULES.md $p/
   cp /src/LICENSE $p/LICENSE-KataGo.txt

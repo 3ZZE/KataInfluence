@@ -1,5 +1,7 @@
 //! GUI for Influence (RULES.md): play by hand or against the engine, analyse, load SGF games.
 
+#[cfg(target_os = "android")]
+mod android;
 mod engine;
 mod game;
 mod replay;
@@ -1036,6 +1038,11 @@ async fn main() {
     let mut cmds = args.engine_cmds;
     if cmds.is_empty() {
         cmds.extend(std::env::var("INFLUENCE_ENGINE").ok().filter(|s| !s.trim().is_empty()));
+    }
+    #[cfg(target_os = "android")]
+    match android::engine_command().await {
+        Ok(cmd) => cmds.push(cmd),
+        Err(e) => app.message = format!("Could not set up the engine: {e}"),
     }
     for cmd in cmds {
         app.add_engine(cmd);

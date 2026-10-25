@@ -8,3 +8,18 @@ macroquad = "0.4"
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# Android build: android/build_apk.sh
+[package.metadata.android]
+package_name = "rust.influence_gui"
+label = "Influence"
+assets = "android/assets"
+build_targets = ["aarch64-linux-android"]
+min_sdk_version = 24
+
+[package.metadata.android.application_attributes]
+# libkatago.so is an executable, it has to be on disk to be run
+"android:extractNativeLibs" = "true"
+
+[package.metadata.android.activity_attributes]
+"android:screenOrientation" = "userLandscape"
