@@ -1,5 +1,5 @@
 #!/bin/bash -eu
-set -o pipefail
+set -eo pipefail
 {
 #Runs tensorflow training in $BASEDIR/train/$TRAININGNAME
 #Should be run once per persistent training process.
@@ -39,7 +39,7 @@ mkdir -p "$BASEDIR"/train/"$TRAININGNAME"
 DATE_FOR_FILENAME=$(date "+%Y%m%d-%H%M%S")
 DATED_ARCHIVE="$BASEDIR"/scripts/train/dated/"$DATE_FOR_FILENAME"
 mkdir -p "$DATED_ARCHIVE"
-cp "$GITROOTDIR"/python/*.py "$GITROOTDIR"/python/selfplay/train.sh "$DATED_ARCHIVE"
+cp "$GITROOTDIR"/python/*.py "$GITROOTDIR"/python/train.sh "$DATED_ARCHIVE"
 
 
 if [ "$EXPORTMODE" == "main" ]

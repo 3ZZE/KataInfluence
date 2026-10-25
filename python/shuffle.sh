@@ -1,5 +1,5 @@
 #!/bin/bash -eu
-set -o pipefail
+set -eo pipefail
 {
 #Shuffles and copies selfplay training from selfplay/ to shuffleddata/current/
 #Should be run periodically.
@@ -52,9 +52,7 @@ echo "Beginning shuffle at" $(date "+%Y-%m-%d %H:%M:%S")
          -only-include-md5-path-prop-ubound 0.97 \
          -output-npz \
          "$@" \
-         2>&1 | tee "$BASEDIR"/shuffleddata/$OUTDIR/outtrain.txt &
-
-    wait
+         2>&1 | tee "$BASEDIR"/shuffleddata/$OUTDIR/outtrain.txt
 )
 (
     time python ./shuffle.py \
@@ -72,9 +70,7 @@ echo "Beginning shuffle at" $(date "+%Y-%m-%d %H:%M:%S")
          -only-include-md5-path-prop-ubound 1.00 \
          -output-npz \
          "$@" \
-         2>&1 | tee "$BASEDIR"/shuffleddata/$OUTDIR/outval.txt &
-
-    wait
+         2>&1 | tee "$BASEDIR"/shuffleddata/$OUTDIR/outval.txt
 )
 
 #set +x

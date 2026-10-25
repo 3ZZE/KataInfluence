@@ -18,7 +18,7 @@ args = vars(parser.parse_args())
 checkpoint_path = args["checkpoint"]
 output_path = args["output"]
 
-data = torch.load(checkpoint_path,map_location="cpu")
+data = torch.load(checkpoint_path,map_location="cpu", weights_only=False)
 assert data["config"]["version"] == 103, f"Expected a version 103 checkpoint, got {data['config']['version']}"
 data["config"]["version"] = 104
 
