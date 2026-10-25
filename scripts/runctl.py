@@ -68,6 +68,7 @@ DEFAULT_CONFIG = {
     "rating": {
         "batches": 4,
         "games": 32,
+        "nets": 2,
         "visits": 16,
         "threads": 64,
         "state": "rating/rating_state.json",
@@ -159,6 +160,8 @@ def load_config(run):
         raise ValueError("rating.batches must be >= 0")
     if rating["batches"] > 0 and (rating["games"] < 2 or rating["games"] % 2):
         raise ValueError("rating.games must be even and >= 2")
+    if rating["nets"] < 2:
+        raise ValueError("rating.nets must be >= 2")
     return cfg
 
 
@@ -328,13 +331,11 @@ def list_models(run):
         if os.path.isdir(d) else []
 
 
-NET_SAMPLES_RE = re.compile(r"-s(\d+)-d\d+$")
-
-
 def newest_model(run):
+    # Same choice as katago selfplay: the most recently written model file (sample counts restart on a new architecture)
+    d = os.path.join(run.data, "models")
     models = list_models(run)
-    with_samples = [(int(m.group(1)), n) for n in models if (m := NET_SAMPLES_RE.search(n))]
-    return max(with_samples)[1] if with_samples else None
+    return max(models, key=lambda n: os.path.getmtime(os.path.join(d, n, "model.bin.gz"))) if models else None
 
 
 # ----------------------------------------------------------------------------
@@ -584,7 +585,8 @@ class Driver:
             return True
         cmd = [self.run.python(cfg), rate_py, "run", "--state", self.run.path(r["state"]), "--models-dir", mdir,
                "--katago", self.run.path(cfg["katago"]), "--visits", str(r["visits"]), "--games", str(r["games"]),
-               "--threads", str(r["threads"]), "--batches", str(r["batches"])] + r["args"]
+               "--threads", str(r["threads"]), "--batches", str(r["batches"]),
+               "--match-nets", str(r["nets"])] + r["args"]
         rc = self.run_proc(cmd, self.run.dir, os.path.join(gdir, "rating.log"))
         if rc is None:
             return None

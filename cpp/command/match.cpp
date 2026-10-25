@@ -115,8 +115,10 @@ int MainCmds::match(const vector<string>& args) {
   vector<SearchParams> paramss = Setup::loadParams(cfg,Setup::SETUP_FOR_MATCH);
   assert(paramss.size() > 0);
   int numBots = (int)paramss.size();
-  if(numBots!=2)
-    throw StringError("numBots should = 2");
+  //More than 2 bots: round robin between all pairs (see secondaryBots / extraPairs in MatchPairer);
+  //the json result summary is only written for 2 bots
+  if(numBots<2)
+    throw StringError("numBots should be >= 2");
 
   //Load a filter on what bots we actually want to run
   vector<bool> excludeBot(numBots);

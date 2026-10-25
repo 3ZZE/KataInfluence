@@ -74,11 +74,7 @@ nnRandomize = true
 numNNServerThreadsPerModel = 1
 chosenMoveTemperatureEarly = {chosenMoveTemperatureEarly}
 chosenMoveTemperature = {chosenMoveTemperature}
-numBots = 2
-botName0 = {bot0}
-nnModelFile0 = {model0}
-botName1 = {bot1}
-nnModelFile1 = {model1}
+{bots}
 numGameThreads = {threads}
 numGamesTotal = {games}
 maxMovesPerGame = 30000
@@ -402,12 +398,13 @@ def pair_games(pool, a, b):
     return pair_totals(rec)[0] if rec else 0
 
 
-def choose_pair(st, pool, cand, F, rng, window):
-    """cand: names eligible to play (sorted by net_order, len >= 2)."""
+def choose_pair(st, pool, cand, F, rng, window, playing=frozenset()):
+    """cand: names eligible to play (sorted by net_order, len >= 2).
+    playing: nets already picked for this match, counted as having games."""
     idx = F["idx"]
     elo = {n: F["elo"][idx[n]] for n in cand}
     lerr = {n: F["local_err"][idx[n]] for n in cand}
-    games = {n: F["games"][idx[n]] for n in cand}
+    games = {n: F["games"][idx[n]] + (n in playing) for n in cand}
 
     def weighted_top(items, key, top=5):
         items = sorted(items, key=key)[:top]
@@ -417,17 +414,18 @@ def choose_pair(st, pool, cand, F, rng, window):
     # 1) Nets that never played: play their neighbour in training order (same
     #    arch), preferring a neighbour that already has games (anchors the new
     #    net). If no neighbour of its arch has games, the first net of a new arch
-    #    plays the newest primary-arch net instead.
+    #    plays the strongest rated net of another arch instead (a new arch is
+    #    normally trained to replace the best net so far).
     fresh = [n for n in cand if games[n] == 0]
     if fresh:
         ref = fresh[-1]  # newest first (of the last arch)
         i = cand.index(ref)
         nbrs = [cand[j] for j in (i - 1, i + 1)
                 if 0 <= j < len(cand) and net_arch(cand[j]) == net_arch(ref)]
-        prim = [n for n in cand if net_arch(n) == primary_arch(st)]
-        if not any(games[n] for n in nbrs) and prim and net_arch(ref) != primary_arch(st):
-            opp = max(prim, key=lambda n: (games[n] > 0, net_samples(n)))
-            return ref, opp, "new arch net vs newest primary-arch net"
+        other = [n for n in cand if net_arch(n) != net_arch(ref)]
+        if not any(games[n] for n in nbrs) and other:
+            opp = max(other, key=lambda n: (games[n] > 0, elo[n]))
+            return ref, opp, "new arch net vs strongest rated net"
         if not nbrs:  # no neighbour of its arch selected: nearest rated net
             nbrs = [n for n in cand if n != ref]
         nbrs.sort(key=lambda n: (games[n] == 0, abs(elo[n] - elo[ref])))
@@ -460,6 +458,31 @@ def choose_pair(st, pool, cand, F, rng, window):
             w.append(q * (1 - q) / math.sqrt(1.0 + pair_games(pool, ref, n) / 64.0))
         opp = rng.choices(near, weights=w)[0]
     return ref, opp, f"{mode}: gap {elo[opp] - elo[ref]:+.0f} Elo"
+
+
+def choose_nets(st, pool, cand, F, rng, window, k):
+    """k nets for one round-robin match. Every pair plays, so the field should be
+    close in strength: the nets choose_pair picks for fresh nets (each with its
+    partner), or one regular choose_pair pick if no net is fresh, then the
+    nearest-rated other nets. Returns (nets, reasons)."""
+    if len(cand) <= k:
+        return list(cand), ["all selected nets"]
+    elo = {n: F["elo"][F["idx"][n]] for n in cand}
+    fresh = {n for n in cand if F["games"][F["idx"][n]] == 0}
+    chosen, why = [], []
+    while len(chosen) < k and (not chosen or fresh - set(chosen)):
+        a, b, reason = choose_pair(st, pool, cand, F, rng, window, playing=frozenset(chosen))
+        new = [n for n in (a, b) if n not in chosen][:k - len(chosen)]
+        if not new:
+            break
+        chosen += new
+        why.append(f"{short_name(st, a)} vs {short_name(st, b)}: {reason}")
+    rated = [c for c in chosen if c not in fresh] or chosen  # a fresh net's rating is only the prior
+    rest = sorted((n for n in cand if n not in chosen), key=lambda n: min(abs(elo[n] - elo[c]) for c in rated))
+    if len(chosen) < k:
+        why.append("then the nearest-rated nets: " + ", ".join(short_name(st, n) for n in rest[:k - len(chosen)]))
+        chosen += rest[:k - len(chosen)]
+    return sorted(chosen, key=net_order(st)), why
 
 
 # ----------------------------------------------------------------------------
@@ -505,8 +528,9 @@ def _set_pdeathsig():
         pass
 
 
-def run_batch(args, settings, net_a, net_b, batch_dir):
-    """Run one katago match between two nets. Returns (games, interrupted).
+def run_batch(args, settings, nets, batch_dir):
+    """Run one katago match, round robin between all pairs of nets (balanced colours
+    per round of len(nets) * (len(nets) - 1) games). Returns (games, interrupted).
 
     katago is started in its own session so a terminal Ctrl-C only reaches this
     script, which forwards SIGINT to exactly that PID. katago then drops the
@@ -516,10 +540,11 @@ def run_batch(args, settings, net_a, net_b, batch_dir):
     sgf_dir = os.path.join(batch_dir, "sgfs")
     cfg_path = os.path.join(batch_dir, "match.cfg")
     threads = min(args.games, args.threads)
+    bots = [f"numBots = {len(nets)}"]
+    for i, n in enumerate(nets):
+        bots += [f"botName{i} = {n['name']}", f"nnModelFile{i} = {n['path']}"]
     with open(cfg_path, "w") as f:
-        f.write(CONFIG_TEMPLATE.format(
-            bot0=net_a["name"], model0=net_a["path"], bot1=net_b["name"], model1=net_b["path"],
-            games=args.games, threads=threads, **settings))
+        f.write(CONFIG_TEMPLATE.format(bots="\n".join(bots), games=args.games, threads=threads, **settings))
     cmd = [args.katago, "match", "-config", cfg_path, "-log-file", os.path.join(batch_dir, "match.log"),
            "-sgf-output-dir", sgf_dir]
     out = open(os.path.join(batch_dir, "stdout.txt"), "w")
@@ -584,9 +609,37 @@ class GracefulTerm:
         signal.signal(signal.SIGTERM, self.old)
 
 
+def run_multi_batch(args, st, pool, pool_name, cand, F, rng, work_root, batch_no):
+    """One round-robin match between args.match_nets nets. Returns True if interrupted."""
+    nets, why = choose_nets(st, pool, cand, F, rng, args.window, args.match_nets)
+    pairs = len(nets) * (len(nets) - 1) // 2
+    log(f"batch {batch_no + 1}: {len(nets)} nets, {pairs} pairs, {args.games} games "
+        f"(~{args.games / pairs:.1f} per pair): "
+        + ", ".join(f"{short_name(st, n)} ({F['elo'][F['idx'][n]]:+.0f})" for n in nets))
+    for w in why:
+        log(f"  {w}")
+    if args.dry_run:
+        return False
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    bdir = os.path.join(work_root, pool_name, f"{stamp}_{len(nets)}nets_{short_name(st, nets[-1])}")
+    t0 = time.time()
+    games, interrupted = run_batch(args, pool["settings"], [{"name": n, "path": st["nets"][n]["path"]} for n in nets],
+                                   bdir)
+    n = record_games(pool, games, set(nets), bdir)
+    if pool.get("anchor") is None and n["games"]:
+        pool["anchor"] = args.anchor or F["names"][0]
+    pool["batches"].append({"time": stamp, "nets": nets, "games": n["games"], "seconds": round(time.time() - t0),
+                            "dir": bdir, "partial": interrupted})
+    log(f"  recorded {n['games']} games in {time.time() - t0:.0f}s "
+        f"(B wins {n['B']}, W wins {n['W']}, draws {n['draw']})")
+    return interrupted
+
+
 def cmd_run(args):
     if args.games < 2 or args.games % 2:
         die("--games must be even (colours are balanced)")
+    if args.match_nets < 2:
+        die("--match-nets must be at least 2")
     if not os.access(args.katago, os.X_OK):
         die(f"katago binary not found: {args.katago}")
     rng = random.Random(args.seed)
@@ -610,6 +663,15 @@ def cmd_run(args):
             if len(cand) < 2:
                 die("fewer than 2 nets selected")
             F = fit_pool(st, pool, args, extra_names=cand)
+            if args.match_nets > 2:
+                interrupted = run_multi_batch(args, st, pool, pool_name, cand, F, rng, work_root, batch_no)
+                batch_no += 1
+                if not args.dry_run:
+                    save_state(st, args.state)
+                if interrupted:
+                    log("stopped by interrupt; state is consistent")
+                    break
+                continue
             a, b, why = choose_pair(st, pool, cand, F, rng, args.window)
             ea, eb = F["elo"][F["idx"][a]], F["elo"][F["idx"][b]]
             log(f"batch {batch_no + 1}: {short_name(st, a)} ({ea:+.0f}) vs "
@@ -622,7 +684,7 @@ def cmd_run(args):
                                 f"{stamp}_{short_name(st, a)}_vs_{short_name(st, b)}")
             t0 = time.time()
             netinfo = {n: {"name": n, "path": st["nets"][n]["path"]} for n in (a, b)}
-            games, interrupted = run_batch(args, pool["settings"], netinfo[a], netinfo[b], bdir)
+            games, interrupted = run_batch(args, pool["settings"], [netinfo[a], netinfo[b]], bdir)
             n = record_games(pool, games, {a, b}, bdir)
             if pool.get("anchor") is None and n["games"]:
                 pool["anchor"] = args.anchor or F["names"][0]
@@ -822,6 +884,9 @@ def main():
     r.add_argument("--minutes", type=float, default=None, help="no new batch after this many minutes")
     r.add_argument("--games", type=int, default=32, help="games per batch, even (default %(default)s)")
     r.add_argument("--threads", type=int, default=64, help="max parallel games (default %(default)s)")
+    r.add_argument("--match-nets", type=int, default=2,
+                   help="nets per batch; above 2, one round-robin match between all their pairs "
+                        "(colours balanced per round of k*(k-1) games) (default %(default)s)")
     r.add_argument("--window", type=float, default=200, help="opponent Elo window (default %(default)s)")
     r.add_argument("--min-samples", type=int, default=0)
     r.add_argument("--max-samples", type=int, default=None)
