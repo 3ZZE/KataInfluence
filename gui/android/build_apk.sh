@@ -32,7 +32,7 @@ cp "$GUI/android/gtp.cfg" "$GUI/android/assets/gtp.cfg"
 # the image's cargo-quad-apk is built on cargo 0.62, which does not read lock file v4; v3 is the same for
 # registry-only dependencies
 rm -rf "$OUT/gui" && mkdir -p "$OUT/gui/android"
-cp -r "$GUI/src" "$GUI/Cargo.toml" "$OUT/gui/"
+cp -r "$GUI/src" "$GUI/fonts" "$GUI/Cargo.toml" "$OUT/gui/"
 cp -r "$GUI/android/assets" "$OUT/gui/android/"
 sed 's/^version = 4$/version = 3/' "$GUI/Cargo.lock" > "$OUT/gui/Cargo.lock"
 

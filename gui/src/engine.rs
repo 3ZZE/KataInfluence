@@ -247,12 +247,18 @@ pub struct EngineCtl {
     pub analysis: Option<(Board, Vec<Candidate>)>,
     genmove: Option<(u32, Board)>,
     pub error: Option<String>,
+    /// The engine's `maxVisits` (search size per move; analysis is not limited by it), once known.
+    pub max_visits: Option<u64>,
+    /// Pending `kata-get-param maxVisits` and `kata-set-param maxVisits`.
+    visits_get_id: u32,
+    visits_set_ids: Vec<u32>,
 }
 
 impl EngineCtl {
     pub fn new(cmd: &str) -> Result<EngineCtl, String> {
         let mut engine = Engine::spawn(cmd)?;
         let ready_id = engine.send("name");
+        let visits_get_id = engine.send("kata-get-param maxVisits");
         Ok(EngineCtl {
             engine,
             ready_id,
@@ -265,6 +271,9 @@ impl EngineCtl {
             analysis: None,
             genmove: None,
             error: None,
+            max_visits: None,
+            visits_get_id,
+            visits_set_ids: Vec::new(),
         })
     }
 
@@ -282,6 +291,15 @@ impl EngineCtl {
 
     pub fn last_stderr(&self) -> String {
         self.engine.last_stderr.lock().unwrap().clone()
+    }
+
+    /// Sets `maxVisits` for the following moves; a move being generated keeps the old value.
+    pub fn set_max_visits(&mut self, n: u64) {
+        self.visits_set_ids.push(self.engine.send(&format!("kata-set-param maxVisits {n}")));
+        self.max_visits = Some(n);
+        // the command stopped a running analysis, the next tick restarts it
+        self.analyze = None;
+        self.analyze_live = false;
     }
 
     /// The engine has played a move itself (genmove), so it is now at `board`.
@@ -306,6 +324,16 @@ impl EngineCtl {
                 Event::Response(r) => {
                     if r.id == self.ready_id {
                         self.ready = true;
+                    } else if r.id == self.visits_get_id {
+                        // a value set meanwhile (after a restart) wins
+                        if self.max_visits.is_none() {
+                            self.max_visits = r.text.parse().ok();
+                        }
+                    } else if let Some(i) = self.visits_set_ids.iter().position(|&id| id == r.id) {
+                        self.visits_set_ids.remove(i);
+                        if !r.ok {
+                            self.error = Some(format!("maxVisits: {}", r.text));
+                        }
                     } else if let Some(i) = self.sync_ids.iter().position(|(id, _)| *id == r.id) {
                         let (_, text) = self.sync_ids.remove(i);
                         if !r.ok {
@@ -377,6 +405,18 @@ impl EngineCtl {
     }
 }
 
+/// The value after (`up`) or before `v` in the sequence 1, 2, 5, 10, 20, 50, ... up to `MAX_VISITS`.
+pub fn visits_step(v: u64, up: bool) -> u64 {
+    let steps = (0..7).flat_map(|e| [1, 2, 5].map(|m| m * 10u64.pow(e))).filter(|&s| s <= MAX_VISITS);
+    if up {
+        steps.into_iter().find(|&s| s > v).unwrap_or(MAX_VISITS)
+    } else {
+        steps.filter(|&s| s < v).last().unwrap_or(1)
+    }
+}
+
+pub const MAX_VISITS: u64 = 1_000_000;
+
 fn pla_str(p: Player) -> &'static str {
     match p {
         Player::White => "W",
@@ -387,6 +427,15 @@ fn pla_str(p: Player) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn visits_steps() {
+        assert_eq!((visits_step(1, false), visits_step(1, true)), (1, 2));
+        assert_eq!((visits_step(50, false), visits_step(50, true)), (20, 100));
+        // values from the config need not be on the sequence
+        assert_eq!((visits_step(300, false), visits_step(300, true)), (200, 500));
+        assert_eq!(visits_step(MAX_VISITS, true), MAX_VISITS);
+    }
 
     #[test]
     fn split() {

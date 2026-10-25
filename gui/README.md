@@ -41,6 +41,9 @@ Engine panel:
   Candidate cells get a ring (cyan for the best move) and their winrate for the side to move;
   the best move's (or the hovered candidate's) principal variation for the current turn is drawn as
   numbered attack arrows and `+n` reinforcement marks. The bar shows Blue's winrate.
+- `-` / `+` next to `visits` set each engine's `maxVisits` (`kata-set-param`), the search size per engine move,
+  along 1, 2, 5, 10, 20, 50, ... up to 1000000. It starts at the config's value and takes effect from the next
+  move; analysis is not limited by it. A restarted engine keeps the value set here.
 
 Positions use the engine's text format (`Board::parseBoard`, GTP `set_board`): rows separated
 by newlines or `/`, cells `#` wall, `.` empty, `+5` Blue (White in GTP/SGF), `-7` Red (Black), trailing `*` for a big
@@ -71,3 +74,11 @@ hand; the GUI starts at the final position. Selfplay `.sgfs` files hold one game
 (0-based, default 0). A box over the board shows the game, the history index (`move i / n`) and the last and
 next move with their SGF comments (a move's comment holds the training targets for the position it was
 played from). Everything else works as usual: undo to any position, analyse it, or play on from there.
+
+Mobile layout (`--mobile`, always on in the Android APK, built with `android/build_apk.sh`): sizes scale with
+the screen height, the panel takes 36% of the width and has a grid of big touch buttons; there are no
+copy / paste buttons or shortcut hints. Edit mode gets a `Tap` button that picks what a tap on a cell does
+(+1, -1, clear, wall); the board cannot be resized there. With several engines the `Analysis` button cycles off -> E1 -> E2 -> ... -> off.
+On desktop `--mobile` opens an 18:9 1080x540 window for testing.
+
+Fonts (`fonts/`, embedded in the binary, SIL Open Font License): Inter and JetBrains Mono.
