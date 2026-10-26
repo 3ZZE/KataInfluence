@@ -333,6 +333,29 @@ static void testRandomOpening(Rand& rand) {
     testAssert(seen[bLoc]);
   }
   testAssert(numBig > 0 && numWalls > 0);
+
+  //Random starting cells are at least minStartDistance apart, or as far apart as the board allows
+  RandomOpening::Params far;
+  far.randomStartProb = 1.0;
+  for(int i = 0; i < 2000; i++) {
+    int xSize = 2 + rand.nextUInt(10);
+    int ySize = (i % 3 == 0) ? 2 + rand.nextUInt(10) : xSize;
+    Board board = RandomOpening::initStartPosition(xSize, ySize, rand, far);
+    Loc wLoc = Board::NULL_LOC;
+    Loc bLoc = Board::NULL_LOC;
+    int maxDist = 0;
+    for(int y = 0; y < ySize; y++) {
+      for(int x = 0; x < xSize; x++) {
+        Loc loc = L(board, x, y);
+        if(board.colors[loc] == C_WHITE) wLoc = loc;
+        if(board.colors[loc] == C_BLACK) bLoc = loc;
+      }
+    }
+    for(int y = 0; y < ySize; y++)
+      for(int x = 0; x < xSize; x++)
+        maxDist = std::max(maxDist, Location::distance(wLoc, L(board, x, y), xSize));
+    testAssert(Location::distance(wLoc, bLoc, xSize) >= std::min(far.minStartDistance, maxDist));
+  }
   cout << "random openings ok" << endl;
 }
 

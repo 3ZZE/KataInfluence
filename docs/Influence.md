@@ -119,6 +119,8 @@ SGFs store the initial position in a root `IB[...]` property in this format.
 - `maxTurns`: draw limit in player turns.
 - Starting position variety (`RandomOpening::initStartPosition`), each choice independent:
   - `randomStartProb`: the two starting cells go on random cells instead of the default locations.
+    `randomStartMinDistance` (default 5): minimum hex distance between them; on boards too small for it Black goes
+    on a cell farthest from White.
   - `defaultStartStrengthProb` (default 0.95): strengths White 5 / Black 7, otherwise each random in 2..cap of its cell.
   - `randomWallsProb`, `randomWallsMaxDensity`: walls on other cells with a random density; random walls are then
     removed until the starting cells are connected.

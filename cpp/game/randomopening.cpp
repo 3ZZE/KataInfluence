@@ -1,5 +1,6 @@
 #include "../game/randomopening.h"
 
+#include <algorithm>
 #include <vector>
 
 using namespace std;
@@ -38,12 +39,16 @@ Board RandomOpening::initStartPosition(int xSize, int ySize, Rand& rand, const P
   Loc wLoc;
   Loc bLoc;
   if(params.randomStartProb > 0 && rand.nextBool(params.randomStartProb)) {
-    uint32_t wIdx = rand.nextUInt((uint32_t)cells.size());
-    uint32_t bIdx = rand.nextUInt((uint32_t)cells.size() - 1);
-    if(bIdx >= wIdx)
-      bIdx++;
-    wLoc = cells[wIdx];
-    bLoc = cells[bIdx];
+    wLoc = cells[rand.nextUInt((uint32_t)cells.size())];
+    int maxDist = 0;
+    for(Loc loc: cells)
+      maxDist = std::max(maxDist, Location::distance(wLoc, loc, xSize));
+    int minDist = std::max(1, std::min(params.minStartDistance, maxDist));
+    vector<Loc> bCells;
+    for(Loc loc: cells)
+      if(Location::distance(wLoc, loc, xSize) >= minDist)
+        bCells.push_back(loc);
+    bLoc = bCells[rand.nextUInt((uint32_t)bCells.size())];
   }
   else {
     Board defaultBoard = Board::getDefaultStart(xSize, ySize);

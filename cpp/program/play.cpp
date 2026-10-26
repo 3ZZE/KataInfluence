@@ -53,6 +53,7 @@ void GameInitializer::initShared(ConfigParser& cfg, Logger& logger) {
   //Starting position variety, see RandomOpening::initStartPosition
   RandomOpening::Params& rp = randomOpeningParams;
   rp.randomStartProb = cfg.contains("randomStartProb") ? cfg.getDouble("randomStartProb", 0.0, 1.0) : 0.0;
+  rp.minStartDistance = cfg.contains("randomStartMinDistance") ? cfg.getInt("randomStartMinDistance", 1, 100) : 5;
   rp.defaultStartStrengthProb = cfg.contains("defaultStartStrengthProb") ? cfg.getDouble("defaultStartStrengthProb", 0.0, 1.0) : 0.95;
   rp.randomWallsProb = cfg.contains("randomWallsProb") ? cfg.getDouble("randomWallsProb", 0.0, 1.0) : 0.0;
   rp.maxWallDensity = cfg.contains("randomWallsMaxDensity") ? cfg.getDouble("randomWallsMaxDensity", 0.0, 0.5) : 0.15;
