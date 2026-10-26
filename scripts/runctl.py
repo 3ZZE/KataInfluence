@@ -583,10 +583,14 @@ class Driver:
         if len(models) < 2:
             self.log("rating: skipped, fewer than 2 nets")
             return True
+        # The newest rating.nets nets by export time (names sort by arch, not by age), all against each other
+        d = os.path.join(self.run.data, "models")
+        latest = sorted(models, key=lambda n: os.path.getmtime(os.path.join(d, n, "model.bin.gz")))[-r["nets"]:]
+        self.log(f"rating: {len(latest)} newest nets: {', '.join(latest)}")
         cmd = [self.run.python(cfg), rate_py, "run", "--state", self.run.path(r["state"]), "--models-dir", mdir,
                "--katago", self.run.path(cfg["katago"]), "--visits", str(r["visits"]), "--games", str(r["games"]),
                "--threads", str(r["threads"]), "--batches", str(r["batches"]),
-               "--match-nets", str(r["nets"])] + r["args"]
+               "--match-nets", str(len(latest)), "--nets", ",".join(latest)] + r["args"]
         rc = self.run_proc(cmd, self.run.dir, os.path.join(gdir, "rating.log"))
         if rc is None:
             return None

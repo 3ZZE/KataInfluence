@@ -27,10 +27,10 @@ export_prefix = "influence"
 max_generations = 0           # stop after this many generations (counted from each start), 0 = no limit
 
 [rating]
-# After each export, play rating batches with rate.py (the first one puts the new net against its predecessor)
+# After each export, play rating batches with rate.py between the newest `nets` nets of the run
 batches = 4                   # 0 = no rating
 games = 32                    # per batch, even
-nets = 2                      # per batch; above 2, one round-robin match between all their pairs
+nets = 2                      # the newest k nets (by export time); above 2, one round-robin match between all their pairs
                               # (games split over k*(k-1)/2 pairs, colours balanced when games is a multiple of k*(k-1))
 visits = 16                   # selects the rate.py pool (v16)
 threads = 64
