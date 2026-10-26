@@ -78,7 +78,7 @@ Search::Search(SearchParams params, NNEvaluator* nnEval, Logger* lg, const strin
    lastSearchNumPlayouts(0),
    effectiveSearchTimeCarriedOver(0.0),
    movesLeftRootM(0.0),
-   movesLeftRootTurn(0),
+   movesLeftRootClock(0),
    movesLeftRootFactor(0.0),
    randSeed(rSeed),
    valueWeightDistribution(NULL),
@@ -220,6 +220,9 @@ void Search::setParams(SearchParams params) {
 }
 
 void Search::setParamsNoClearing(SearchParams params) {
+  //Nodes store their moves-left clock in turns or micro-moves, so switching between them needs a fresh tree
+  if((params.movesLeftMicroSlope > 0.0) != movesLeftUsesMicroMoves())
+    clearSearch();
   searchParams = params;
 }
 
@@ -611,7 +614,7 @@ void Search::beginSearch(bool pondering) {
     //Avoid storing the root node in the nodeTable, guarantee that it never is part of a cycle, allocate it directly.
     //Also force that it is non-terminal.
     const bool forceNonTerminal = true;
-    rootNode = new SearchNode(rootPla, forceNonTerminal, rootBoard.turnNumber, createMutexIdxForNode(dummyThread));
+    rootNode = new SearchNode(rootPla, forceNonTerminal, getMovesLeftClock(rootBoard), createMutexIdxForNode(dummyThread));
   }
   else {
     //If the root node has any existing children, then prune things down if there are moves that should not be allowed at the root.
@@ -725,12 +728,12 @@ void Search::beginSearch(bool pondering) {
   //search's values, so recompute them (like upstream KataGo does for its dynamic score center).
   double oldMovesLeftRootFactor = movesLeftRootFactor;
   double oldMovesLeftRootM = movesLeftRootM;
-  int oldMovesLeftRootTurn = movesLeftRootTurn;
+  int oldMovesLeftRootClock = movesLeftRootClock;
   computeRootValues();
   if(
     rootNode != NULL && patternBonusTable == NULL &&
     (movesLeftRootFactor != oldMovesLeftRootFactor ||
-     (movesLeftRootFactor != 0.0 && (movesLeftRootM != oldMovesLeftRootM || movesLeftRootTurn != oldMovesLeftRootTurn)))
+     (movesLeftRootFactor != 0.0 && (movesLeftRootM != oldMovesLeftRootM || movesLeftRootClock != oldMovesLeftRootClock)))
   ) {
     recursivelyRecomputeStats(*rootNode);
   }
@@ -745,16 +748,16 @@ void Search::beginSearch(bool pondering) {
 
 void Search::computeRootValues() {
   movesLeftRootM = 0.0;
-  movesLeftRootTurn = rootBoard.turnNumber;
+  movesLeftRootClock = getMovesLeftClock(rootBoard);
   movesLeftRootFactor = 0.0;
-  if(searchParams.movesLeftSlope <= 0.0)
+  if(getMovesLeftSlope() <= 0.0)
     return;
 
   //Root eval for the center. Not skipping the cache, so the search's own root eval usually reuses it.
   NNResultBuf nnResultBuf;
   computeRootNNEvaluation(nnResultBuf);
   const NNOutput& nnOutput = *(nnResultBuf.result);
-  movesLeftRootM = nnOutput.movesLeft;
+  movesLeftRootM = getNNMovesLeft(nnOutput);
 
   //Whether the root is decided: prefer the reused tree's search value over the raw net
   double rootWL = (double)nnOutput.whiteWinProb - (double)nnOutput.whiteLossProb;
@@ -811,7 +814,7 @@ SearchNode* Search::allocateOrFindNode(SearchThread& thread, Player nextPla, Loc
       child = insertLoc->second;
     }
     else {
-      child = new SearchNode(nextPla, forceNonTerminal, thread.board.turnNumber, createMutexIdxForNode(thread));
+      child = new SearchNode(nextPla, forceNonTerminal, getMovesLeftClock(thread.board), createMutexIdxForNode(thread));
 
       //Also perform subtree value bias and pattern bonus handling under the mutex. These parameters are no atomic, so
       //if the node is accessed concurrently by other nodes through the table, we need to make sure these parameters are fully
@@ -970,8 +973,8 @@ void Search::recursivelyRecomputeStats(SearchNode& n) {
       else {
         //Childless nodes are either NN leaves or terminal (no turns left)
         const NNOutput* nnOutput = node->getNNOutput();
-        double movesLeft = nnOutput != NULL ? nnOutput->movesLeft : 0.0;
-        double resultUtility = getResultUtility(winLossValueAvg, noResultValueAvg) + getMovesLeftUtility(movesLeft, node->turnNumber);
+        double movesLeft = nnOutput != NULL ? getNNMovesLeft(*nnOutput) : 0.0;
+        double resultUtility = getResultUtility(winLossValueAvg, noResultValueAvg) + getMovesLeftUtility(movesLeft, node->movesLeftClock);
         double newUtilityAvg = resultUtility;
         newUtilityAvg += getPatternBonus(node->patternBonusHash,getOpp(node->nextPla));
         double newUtilitySqAvg = newUtilityAvg * newUtilityAvg;

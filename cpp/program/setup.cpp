@@ -442,6 +442,9 @@ vector<SearchParams> Setup::loadParams(
     if(cfg.contains("movesLeftQuadraticFactor"+idxStr)) params.movesLeftQuadraticFactor = cfg.getDouble("movesLeftQuadraticFactor"+idxStr, -2.0, 4.0);
     else if(cfg.contains("movesLeftQuadraticFactor"))   params.movesLeftQuadraticFactor = cfg.getDouble("movesLeftQuadraticFactor", -2.0, 4.0);
     else params.movesLeftQuadraticFactor = 0.0;
+    if(cfg.contains("movesLeftMicroSlope"+idxStr)) params.movesLeftMicroSlope = cfg.getDouble("movesLeftMicroSlope"+idxStr, 0.0, 1.0);
+    else if(cfg.contains("movesLeftMicroSlope"))   params.movesLeftMicroSlope = cfg.getDouble("movesLeftMicroSlope", 0.0, 1.0);
+    else params.movesLeftMicroSlope = 0.0;
 
     if(cfg.contains("cpuctExploration"+idxStr)) params.cpuctExploration = cfg.getDouble("cpuctExploration"+idxStr, 0.0, 10.0);
     else if(cfg.contains("cpuctExploration"))   params.cpuctExploration = cfg.getDouble("cpuctExploration",        0.0, 10.0);

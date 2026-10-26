@@ -238,20 +238,33 @@ double Search::getResultUtilityFromNN(const NNOutput& nnOutput) const {
 }
 
 
-double Search::getUtilityFromNN(const NNOutput& nnOutput, int turnNumber) const {
+double Search::getUtilityFromNN(const NNOutput& nnOutput, int movesLeftClock) const {
   double resultUtility = getResultUtilityFromNN(nnOutput);
-  return resultUtility + getMovesLeftUtility(nnOutput.movesLeft, turnNumber);
+  return resultUtility + getMovesLeftUtility(getNNMovesLeft(nnOutput), movesLeftClock);
 }
 
-//White-perspective bonus for a position at turnNumber predicted to end the game in movesLeft more turns.
+bool Search::movesLeftUsesMicroMoves() const {
+  return searchParams.movesLeftMicroSlope > 0.0;
+}
+double Search::getMovesLeftSlope() const {
+  return movesLeftUsesMicroMoves() ? searchParams.movesLeftMicroSlope : searchParams.movesLeftSlope;
+}
+int Search::getMovesLeftClock(const Board& board) const {
+  return movesLeftUsesMicroMoves() ? board.movenum : board.turnNumber;
+}
+double Search::getNNMovesLeft(const NNOutput& nnOutput) const {
+  return movesLeftUsesMicroMoves() ? nnOutput.microMovesLeft : nnOutput.movesLeft;
+}
+
+//White-perspective bonus for a position at movesLeftClock predicted to end the game in movesLeft more turns (or micro-moves).
 //Compares the predicted game end (turns played since the root + turns left) with the root's prediction. Comparing
 //turns left alone would favor lines that reach later turns in fewer tree levels, such as ending the attack phase early.
-double Search::getMovesLeftUtility(double movesLeft, int turnNumber) const {
+double Search::getMovesLeftUtility(double movesLeft, int movesLeftClock) const {
   if(movesLeftRootFactor == 0.0)
     return 0.0;
   double cap = searchParams.movesLeftMaxEffect;
-  double turnsFromRoot = movesLeft + (turnNumber - movesLeftRootTurn);
-  double m = std::min(cap, std::max(-cap, searchParams.movesLeftSlope * (turnsFromRoot - movesLeftRootM)));
+  double endFromRoot = movesLeft + (movesLeftClock - movesLeftRootClock);
+  double m = std::min(cap, std::max(-cap, getMovesLeftSlope() * (endFromRoot - movesLeftRootM)));
   return movesLeftRootFactor * m;
 }
 

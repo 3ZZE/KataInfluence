@@ -103,8 +103,8 @@ struct Search {
   double effectiveSearchTimeCarriedOver; //Effective search time carried over from previous moves due to ponder/tree reuse
 
   //Moves-left utility state, fixed for each search by computeRootValues (see SearchParams::movesLeftSlope)
-  double movesLeftRootM;      //Predicted turns left at the root
-  int movesLeftRootTurn;      //Board::turnNumber of the root
+  double movesLeftRootM;      //Predicted turns (or micro-moves) left at the root
+  int movesLeftRootClock;     //getMovesLeftClock of the root board
   double movesLeftRootFactor; //-sign(rootWL) * shape(|rootWL|), 0 when the bonus is off or the root is undecided
 
   std::string randSeed;
@@ -377,8 +377,13 @@ private:
   //----------------------------------------------------------------------------------------
   double getResultUtility(double winlossValue, double noResultValue) const;
   double getResultUtilityFromNN(const NNOutput& nnOutput) const;
-  double getUtilityFromNN(const NNOutput& nnOutput, int turnNumber) const;
-  double getMovesLeftUtility(double movesLeft, int turnNumber) const;
+  double getUtilityFromNN(const NNOutput& nnOutput, int movesLeftClock) const;
+  double getMovesLeftUtility(double movesLeft, int movesLeftClock) const;
+  //The moves-left bonus counts turns, or micro-moves when movesLeftMicroSlope > 0
+  bool movesLeftUsesMicroMoves() const;
+  double getMovesLeftSlope() const;
+  int getMovesLeftClock(const Board& board) const;
+  double getNNMovesLeft(const NNOutput& nnOutput) const;
 
   //----------------------------------------------------------------------------------------
   // Miscellaneous search biasing helpers, root move selection, etc.

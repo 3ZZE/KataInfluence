@@ -15,6 +15,7 @@ SearchParams::SearchParams()
    movesLeftConstantFactor(0.0),
    movesLeftScaledFactor(1.6521),
    movesLeftQuadraticFactor(0.0),
+   movesLeftMicroSlope(0.0),
    cpuctExploration(1.0),
    cpuctExplorationLog(0.0),
    cpuctExplorationBase(500),
@@ -157,6 +158,7 @@ void SearchParams::printParams(std::ostream& out) {
   PRINTPARAM(movesLeftConstantFactor);
   PRINTPARAM(movesLeftScaledFactor);
   PRINTPARAM(movesLeftQuadraticFactor);
+  PRINTPARAM(movesLeftMicroSlope);
 
   PRINTPARAM(cpuctExploration);
   PRINTPARAM(cpuctExplorationLog);

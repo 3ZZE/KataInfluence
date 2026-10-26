@@ -21,6 +21,9 @@ struct SearchParams {
   double movesLeftConstantFactor;
   double movesLeftScaledFactor;
   double movesLeftQuadraticFactor;
+  //When > 0, the bonus uses the micro-moves-left prediction instead of turns: M is the predicted number of micro-moves
+  //(decisions) left, measured with Board::movenum, and this replaces movesLeftSlope as the utility per micro-move.
+  double movesLeftMicroSlope;
 
   //Search tree exploration parameters
   double cpuctExploration;  //Constant factor on exploration, should also scale up linearly with magnitude of utility
