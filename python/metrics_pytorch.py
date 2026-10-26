@@ -96,7 +96,7 @@ class Metrics:
         pred_logits = torch.cat((pred_pretanh, -pred_pretanh), dim=1).view(self.n,2,self.pos_area)
         target_probs = torch.stack(((1.0 + target) / 2.0, (1.0 - target) / 2.0), dim=1).view(self.n,2,self.pos_area)
         loss = torch.sum(cross_entropy(pred_logits, target_probs, dim=1) * mask.view(self.n,self.pos_area), dim=1) / mask_sum_hw
-        return 1.5 * global_weight * weight * loss
+        return 0.3 * global_weight * weight * loss  # Influence: final ownership is mostly the value broadcast plus noise (was 1.5)
 
 
     def loss_scoring_samplewise(self, pred_scoring, target, weight, mask, mask_sum_hw, global_weight):
