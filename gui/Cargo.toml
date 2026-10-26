@@ -12,7 +12,7 @@ opt-level = 3
 # Android build: android/build_apk.sh
 [package.metadata.android]
 package_name = "rust.influence_gui"
-label = "Influence"
+label = "KataInfluence"
 assets = "android/assets"
 build_targets = ["aarch64-linux-android"]
 min_sdk_version = 24

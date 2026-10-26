@@ -15,8 +15,6 @@ use std::time::Duration;
 use macroquad::prelude::*;
 
 const PANEL_W: f32 = 290.0;
-/// Shift+RMB toggles big cells in edit mode. Off while big cells are not used in selfplay.
-const EDIT_BIG_CELLS: bool = false;
 const SQRT3: f32 = 1.732_050_8;
 
 const BG: Color = Color::new(0.10, 0.11, 0.13, 1.0);
@@ -183,6 +181,7 @@ enum EditTool {
     Minus,
     Clear,
     Wall,
+    Big,
 }
 
 impl EditTool {
@@ -192,6 +191,7 @@ impl EditTool {
             EditTool::Minus => "Tap\n\u{2212}1",
             EditTool::Clear => "Tap\nclear",
             EditTool::Wall => "Tap\nwall",
+            EditTool::Big => "Tap\nbig",
         }
     }
 
@@ -200,7 +200,8 @@ impl EditTool {
             EditTool::Plus => EditTool::Minus,
             EditTool::Minus => EditTool::Clear,
             EditTool::Clear => EditTool::Wall,
-            EditTool::Wall => EditTool::Plus,
+            EditTool::Wall => EditTool::Big,
+            EditTool::Big => EditTool::Plus,
         }
     }
 }
@@ -528,15 +529,14 @@ impl App {
             if shift && left {
                 self.change(|b| b.toggle_wall(x, y));
             } else if shift && right {
-                if EDIT_BIG_CELLS {
-                    self.change(|b| b.toggle_big(x, y));
-                }
+                self.change(|b| b.toggle_big(x, y));
             } else if left {
                 match self.edit_tool {
                     EditTool::Plus => self.change(|b| b.set_value(x, y, v + 1)),
                     EditTool::Minus => self.change(|b| b.set_value(x, y, v - 1)),
                     EditTool::Clear => self.change(|b| b.set_value(x, y, 0)),
                     EditTool::Wall => self.change(|b| b.toggle_wall(x, y)),
+                    EditTool::Big => self.change(|b| b.toggle_big(x, y)),
                 }
             } else if right {
                 self.change(|b| b.set_value(x, y, v - 1));
@@ -1079,7 +1079,7 @@ impl App {
                 "A               toggle analysis",
             ]
         };
-        for h in help.iter().filter(|h| EDIT_BIG_CELLS || !h.contains("big cell")) {
+        for h in help.iter() {
             mono_line(h, &mut y, 13.0, DIM);
         }
 
