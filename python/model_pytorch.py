@@ -181,7 +181,9 @@ class RMSNormMask(torch.nn.Module):
             return (out + self.beta.view(1, -1, 1, 1)) * mask
         else:
             mask_sum_hw = torch.sum(mask, dim=(2, 3), keepdim=True)
-            mean_sq = torch.sum(x * x * mask, dim=(1, 2, 3), keepdim=True) / (self.c_in * mask_sum_hw + self.eps)
+            # In fp32: under fp16 autocast x * x overflows once a trunk activation reaches 256 (outlier channels do)
+            xf = x.float()
+            mean_sq = torch.sum(xf * xf * mask, dim=(1, 2, 3), keepdim=True) / (self.c_in * mask_sum_hw + self.eps)
             rms = torch.sqrt(mean_sq + self.eps)
             out = x / rms
             return (out * self.gamma.view(1, -1, 1, 1) + self.beta.view(1, -1, 1, 1)) * mask
