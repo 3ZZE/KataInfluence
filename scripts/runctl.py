@@ -742,14 +742,16 @@ class Driver:
 # ----------------------------------------------------------------------------
 
 def driver_running(run, st):
-    pid = st.get("driver_pid") if st else None
-    if not process_alive(pid):
-        return False
+    # The driver holds an flock on driver.lock while it runs. Unlike a pid check, this also works
+    # from a shell in another pid namespace (sandbox, container), where the driver pid is not visible.
     try:
-        with open(f"/proc/{pid}/cmdline", "rb") as f:
-            return b"runctl" in f.read()
+        with open(run.lock_path, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
     except OSError:
-        return False
+        pass
+    return False
 
 
 def send_request(run, cmd, when=None):
