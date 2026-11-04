@@ -139,10 +139,11 @@ void SearchChildPointer::setMoveLocRelaxed(Loc loc) {
 
 
 //Makes a search node resulting from prevPla playing prevLoc
-SearchNode::SearchNode(Player pla, bool fnt, int tNum, uint32_t mIdx)
+SearchNode::SearchNode(Player pla, bool fnt, int tNum, int mNum, uint32_t mIdx)
   :nextPla(pla),
    forceNonTerminal(fnt),
-   movesLeftClock(tNum),
+   turnNumber(tNum),
+   moveNum(mNum),
    patternBonusHash(),
    mutexIdx(mIdx),
    state(SearchNode::STATE_UNEVALUATED),
@@ -163,7 +164,8 @@ SearchNode::SearchNode(Player pla, bool fnt, int tNum, uint32_t mIdx)
 SearchNode::SearchNode(const SearchNode& other, bool fnt, bool copySubtreeValueBias)
   :nextPla(other.nextPla),
    forceNonTerminal(fnt),
-   movesLeftClock(other.movesLeftClock),
+   turnNumber(other.turnNumber),
+   moveNum(other.moveNum),
    patternBonusHash(other.patternBonusHash),
    mutexIdx(other.mutexIdx),
    state(other.state.load(std::memory_order_acquire)),

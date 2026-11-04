@@ -12,17 +12,16 @@ struct SearchParams {
   double noResultUtilityReduce;  // Decrease draw utility for both side (if positive)
 
   //Moves-left utility (as in lc0): once the root is clearly decided, prefer lines that end the game sooner when winning
-  //and later when losing. Bonus = -sign(rootWL) * shape(|rootWL|) * clamp(slope * (M - rootM), +-maxEffect), where M is the
-  //predicted number of player turns left (0 at terminal nodes) and shape(q) = constant + scaled*q' + quadratic*q'^2 with
-  //q' = (|q| - threshold) / (1 - threshold). No bonus while |rootWL| <= threshold. Off when movesLeftSlope is 0.
+  //and later when losing. Bonus = -sign(rootWL) * shape(|rootWL|) * clamp(slope * (M - rootM) + microSlope * (MM - rootMM),
+  //+-maxEffect), where M and MM are the predicted numbers of player turns and micro-moves (decisions) left, measured from
+  //the root (0 at terminal nodes), and shape(q) = constant + scaled*q' + quadratic*q'^2 with
+  //q' = (|q| - threshold) / (1 - threshold). No bonus while |rootWL| <= threshold. Off when both slopes are 0.
   double movesLeftSlope;
   double movesLeftMaxEffect;
   double movesLeftThreshold;
   double movesLeftConstantFactor;
   double movesLeftScaledFactor;
   double movesLeftQuadraticFactor;
-  //When > 0, the bonus uses the micro-moves-left prediction instead of turns: M is the predicted number of micro-moves
-  //(decisions) left, measured with Board::movenum, and this replaces movesLeftSlope as the utility per micro-move.
   double movesLeftMicroSlope;
 
   //Search tree exploration parameters

@@ -238,34 +238,25 @@ double Search::getResultUtilityFromNN(const NNOutput& nnOutput) const {
 }
 
 
-double Search::getUtilityFromNN(const NNOutput& nnOutput, int movesLeftClock) const {
+double Search::getUtilityFromNN(const NNOutput& nnOutput, const SearchNode& node) const {
   double resultUtility = getResultUtilityFromNN(nnOutput);
-  return resultUtility + getMovesLeftUtility(getNNMovesLeft(nnOutput), movesLeftClock);
+  return resultUtility + getMovesLeftUtility(nnOutput.movesLeft, nnOutput.microMovesLeft, node);
 }
 
-bool Search::movesLeftUsesMicroMoves() const {
-  return searchParams.movesLeftMicroSlope > 0.0;
-}
-double Search::getMovesLeftSlope() const {
-  return movesLeftUsesMicroMoves() ? searchParams.movesLeftMicroSlope : searchParams.movesLeftSlope;
-}
-int Search::getMovesLeftClock(const Board& board) const {
-  return movesLeftUsesMicroMoves() ? board.movenum : board.turnNumber;
-}
-double Search::getNNMovesLeft(const NNOutput& nnOutput) const {
-  return movesLeftUsesMicroMoves() ? nnOutput.microMovesLeft : nnOutput.movesLeft;
-}
-
-//White-perspective bonus for a position at movesLeftClock predicted to end the game in movesLeft more turns (or micro-moves).
-//Compares the predicted game end (turns played since the root + turns left) with the root's prediction. Comparing
-//turns left alone would favor lines that reach later turns in fewer tree levels, such as ending the attack phase early.
-double Search::getMovesLeftUtility(double movesLeft, int movesLeftClock) const {
+//White-perspective bonus for node, predicted to end the game in movesLeft more turns and microMovesLeft more micro-moves.
+//Compares the predicted game end (turns played since the root + turns left) with the root's prediction, and the same in
+//micro-moves; the two terms add up. Comparing turns left alone would favor lines that reach later turns in fewer tree
+//levels, such as ending the attack phase early.
+double Search::getMovesLeftUtility(double movesLeft, double microMovesLeft, const SearchNode& node) const {
   if(movesLeftRootFactor == 0.0)
     return 0.0;
   double cap = searchParams.movesLeftMaxEffect;
-  double endFromRoot = movesLeft + (movesLeftClock - movesLeftRootClock);
-  double m = std::min(cap, std::max(-cap, getMovesLeftSlope() * (endFromRoot - movesLeftRootM)));
-  return movesLeftRootFactor * m;
+  double turnsFromRoot = movesLeft + (node.turnNumber - movesLeftRootTurn);
+  double microFromRoot = microMovesLeft + (node.moveNum - movesLeftRootMoveNum);
+  double m =
+    searchParams.movesLeftSlope * (turnsFromRoot - movesLeftRootM) +
+    movesLeftMicroSlope * (microFromRoot - movesLeftRootMicroM);
+  return movesLeftRootFactor * std::min(cap, std::max(-cap, m));
 }
 
 

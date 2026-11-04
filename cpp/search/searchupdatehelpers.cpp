@@ -14,12 +14,13 @@ void Search::addLeafValue(
   double winLossValue,
   double noResultValue,
   double movesLeft,
+  double microMovesLeft,
   double weight,
   bool isTerminal,
   bool assumeNoExistingWeight
 ) {
   double utility =
-    getResultUtility(winLossValue, noResultValue) + getMovesLeftUtility(movesLeft, node.movesLeftClock);
+    getResultUtility(winLossValue, noResultValue) + getMovesLeftUtility(movesLeft, microMovesLeft, node);
 
   if(searchParams.subtreeValueBiasFactor != 0 && !isTerminal && node.subtreeValueBiasTableEntry != nullptr) {
     SubtreeValueBiasEntry& entry = *(node.subtreeValueBiasTableEntry);
@@ -80,7 +81,7 @@ void Search::addCurrentNNOutputAsLeafValue(SearchNode& node, bool assumeNoExisti
   double lossProb = (double)nnOutput->whiteLossProb;
   double noResultProb = (double)nnOutput->whiteNoResultProb;
   double weight = computeWeightFromNNOutput(nnOutput);
-  addLeafValue(node,winProb-lossProb,noResultProb,getNNMovesLeft(*nnOutput),weight,false,assumeNoExistingWeight);
+  addLeafValue(node,winProb-lossProb,noResultProb,nnOutput->movesLeft,nnOutput->microMovesLeft,weight,false,assumeNoExistingWeight);
 }
 
 double Search::computeWeightFromNNOutput(const NNOutput* nnOutput) const {
@@ -225,7 +226,7 @@ void Search::recomputeNodeStats(SearchNode& node, SearchThread& thread, int numV
     double lossProb = (double)nnOutput->whiteLossProb;
     double noResultProb = (double)nnOutput->whiteNoResultProb;
     double utility =
-      getResultUtility(winProb-lossProb, noResultProb) + getMovesLeftUtility(getNNMovesLeft(*nnOutput), node.movesLeftClock);
+      getResultUtility(winProb-lossProb, noResultProb) + getMovesLeftUtility(nnOutput->movesLeft, nnOutput->microMovesLeft, node);
 
     if(searchParams.subtreeValueBiasFactor != 0 && node.subtreeValueBiasTableEntry != nullptr) {
       SubtreeValueBiasEntry& entry = *(node.subtreeValueBiasTableEntry);
