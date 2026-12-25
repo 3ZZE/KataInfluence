@@ -28,7 +28,9 @@ shift
 EXPORTMODE="$1"
 shift
 
-GITROOTDIR="$(git rev-parse --show-toplevel)"
+# Archive the python code this script actually runs (its own directory), so it
+# works even when the run dir lives outside the git repo / on another filesystem.
+SCRIPTDIR="$(cd "$(dirname "$0")" && pwd)"
 
 #------------------------------------------------------------------------------
 set -x
@@ -39,7 +41,7 @@ mkdir -p "$BASEDIR"/train/"$TRAININGNAME"
 DATE_FOR_FILENAME=$(date "+%Y%m%d-%H%M%S")
 DATED_ARCHIVE="$BASEDIR"/scripts/train/dated/"$DATE_FOR_FILENAME"
 mkdir -p "$DATED_ARCHIVE"
-cp "$GITROOTDIR"/python/*.py "$GITROOTDIR"/python/train.sh "$DATED_ARCHIVE"
+cp "$SCRIPTDIR"/*.py "$SCRIPTDIR"/train.sh "$DATED_ARCHIVE"
 
 
 if [ "$EXPORTMODE" == "main" ]

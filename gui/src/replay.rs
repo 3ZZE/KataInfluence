@@ -2,6 +2,8 @@
 //! the root holds SZ, PB/PW, RE, PL and the initial position IB[<set_board text>], every following node
 //! one micro-move W[xy] / B[xy] (x column, y row from the top, letters a..) or W[] / B[] for a pass.
 //! Selfplay `.sgfs` files hold one game per line. The GUI puts the replayed positions into its undo history.
+//! Games under the random rules (KataInfluenceSite records them) mark each chance attack with its outcome,
+//! RA[1] captured or RA[0] failed; it is replayed with `Board::attack_random`.
 
 use crate::game::{Board, Move, Player, Stage};
 
@@ -73,7 +75,12 @@ impl Replay {
             if pla != board.next {
                 return Err(format!("move {n}: played by {} but {} is to move", pla.name(), board.next.name()));
             }
-            if !board.play(mv) {
+            // a chance attack under the random rules: replay the recorded outcome
+            let played = match (prop(node, "RA"), board.stage, mv) {
+                (Some(won), Stage::AttackTarget(..), Move::Cell(x, y)) => board.attack_random(x, y, if won == "1" { 0.0 } else { 1.0 }),
+                _ => board.play(mv),
+            };
+            if !played {
                 return Err(format!("move {n}: {} {} is illegal", pla.name(), mv.to_gtp(h)));
             }
             moves.push((pla, mv, prop(node, "C").unwrap_or("").to_string()));
@@ -225,6 +232,16 @@ mod tests {
         assert!(Replay::from_text(&GAME.replacen("W[ba]", "W[ca]", 1), 0).is_err());
         // wrong side
         assert!(Replay::from_text(&GAME.replacen("W[aa]", "B[aa]", 1), 0).is_err());
+    }
+
+    #[test]
+    fn random_rules_outcomes() {
+        // Blue 3 attacks Red 3 (50%): captured leaves both at 1 for Blue, failed leaves the target Red at 1
+        let game = |ra: &str| format!("(;SZ[3:2]IB[+3 -3 ./. . ./state W 0 null 0 0/];W[aa];W[ba]RA[{ra}])");
+        let won = Replay::from_text(&game("1"), 0).unwrap();
+        assert_eq!((won.positions[2].cell(0, 0).v, won.positions[2].cell(1, 0).v), (1, 1));
+        let lost = Replay::from_text(&game("0"), 0).unwrap();
+        assert_eq!((lost.positions[2].cell(0, 0).v, lost.positions[2].cell(1, 0).v), (1, -1));
     }
 
     /// Final positions of real selfplay games, checked against the engine's showboard after replaying
